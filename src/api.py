@@ -5,9 +5,9 @@ Provides REST endpoints for model predictions with input validation and error ha
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from typing import List, Dict
+from typing import List
 import logging
-from model_trainer import EnergyPredictionModel, ModelConfig
+from .model_trainer import EnergyPredictionModel, ModelConfig
 import pandas as pd
 
 logger = logging.getLogger(__name__)
@@ -36,7 +36,6 @@ class PredictionRequest(BaseModel):
 class PredictionResponse(BaseModel):
     """Response schema for predictions."""
     predicted_energy: float
-    confidence: float
     unit: str = "kWh"
 
 
@@ -56,7 +55,7 @@ async def load_model():
 @app.get("/health")
 async def health_check():
     """Check API health status."""
-    return {"status": "healthy", "model_loaded": model is not None}
+    return {"status": "healthy", "model_loaded": model is not None and model.model is not None}
 
 
 @app.post("/predict", response_model=PredictionResponse)
@@ -74,14 +73,13 @@ async def predict(request: PredictionRequest) -> PredictionResponse:
     
     try:
         # Convert request to DataFrame
-        features = pd.DataFrame([request.dict()])
+        features = pd.DataFrame([request.model_dump()])
         
         # Make prediction
         prediction = model.predict(features)[0]
         
         return PredictionResponse(
             predicted_energy=max(0, float(prediction)),
-            confidence=0.94
         )
     except Exception as e:
         logger.error(f"Prediction error: {e}")
@@ -95,11 +93,11 @@ async def batch_predict(requests: List[PredictionRequest]) -> List[PredictionRes
         raise HTTPException(status_code=503, detail="Model not loaded")
     
     try:
-        features = pd.DataFrame([r.dict() for r in requests])
+        features = pd.DataFrame([r.model_dump() for r in requests])
         predictions = model.predict(features)
         
         return [
-            PredictionResponse(predicted_energy=max(0, float(pred)), confidence=0.94)
+            PredictionResponse(predicted_energy=max(0, float(pred)))
             for pred in predictions
         ]
     except Exception as e:
