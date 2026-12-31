@@ -90,7 +90,7 @@ async def predict(request: PredictionRequest) -> PredictionResponse:
 @app.post("/batch_predict")
 async def batch_predict(requests: List[PredictionRequest]) -> List[PredictionResponse]:
     """Make batch predictions for multiple buildings."""
-    if model is None:
+    if model is None or model.model is None:
         raise HTTPException(status_code=503, detail="Model not loaded")
     
     try:
