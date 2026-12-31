@@ -5,16 +5,16 @@ building energy consumption based on weather conditions, occupancy patterns, and
 """
 
 import logging
-from typing import Dict, Tuple, Optional
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import train_test_split, cross_val_score
-from sklearn.preprocessing import StandardScaler, RobustScaler
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import RobustScaler
 from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
 import xgboost as xgb
 import lightgbm as lgb
-from sklearn.ensemble import GradientBoostingRegressor
 import joblib
 
 logger = logging.getLogger(__name__)
@@ -23,9 +23,8 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ModelConfig:
     """Configuration for gradient boosting model."""
-    model_type: str = "xgboost"  # xgboost, lightgbm, or sklearn
+    model_type: str = "xgboost"  # supported: xgboost or lightgbm
     test_size: float = 0.2
-    validation_size: float = 0.1
     random_state: int = 42
     n_jobs: int = -1
 
@@ -81,9 +80,18 @@ class EnergyPredictionModel:
         Returns:
             Dictionary of training metrics
         """
+        if X.empty or y.empty:
+            raise ValueError("Training data cannot be empty")
+        if len(X) != len(y):
+            raise ValueError("X and y must contain the same number of rows")
+        if X.isnull().any().any() or y.isnull().any():
+            raise ValueError("Handle missing values before training")
+        if not all(pd.api.types.is_numeric_dtype(dtype) for dtype in X.dtypes):
+            raise ValueError("All model features must be numeric")
+
         # Store feature names
         self.feature_names = X.columns.tolist()
-        
+
         # Split data
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=self.config.test_size,
@@ -120,13 +128,17 @@ class EnergyPredictionModel:
         """Make predictions on new data."""
         if self.model is None:
             raise ValueError("Model not trained yet")
+        if self.feature_names is not None and X.columns.tolist() != self.feature_names:
+            raise ValueError("Prediction columns must match the training feature order")
         X_scaled = self.scaler.transform(X)
         return self.model.predict(X_scaled)
     
     def save(self, path: str):
         """Save model to disk."""
-        joblib.dump(self.model, f"{path}/model.pkl")
-        joblib.dump(self.scaler, f"{path}/scaler.pkl")
+        output_dir = Path(path)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        joblib.dump(self.model, output_dir / "model.pkl")
+        joblib.dump(self.scaler, output_dir / "scaler.pkl")
         logger.info(f"Model saved to {path}")
     
     def load(self, path: str):
