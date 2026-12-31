@@ -55,7 +55,8 @@ async def load_model():
 @app.get("/health")
 async def health_check():
     """Check API health status."""
-    return {"status": "healthy", "model_loaded": model is not None and model.model is not None}
+    loaded = model is not None and model.model is not None
+    return {"status": "healthy" if loaded else "degraded", "model_loaded": loaded}
 
 
 @app.post("/predict", response_model=PredictionResponse)
@@ -68,7 +69,7 @@ async def predict(request: PredictionRequest) -> PredictionResponse:
     Returns:
         Predicted energy consumption in kWh
     """
-    if model is None:
+    if model is None or model.model is None:
         raise HTTPException(status_code=503, detail="Model not loaded")
     
     try:
