@@ -139,10 +139,16 @@ class EnergyPredictionModel:
         output_dir.mkdir(parents=True, exist_ok=True)
         joblib.dump(self.model, output_dir / "model.pkl")
         joblib.dump(self.scaler, output_dir / "scaler.pkl")
+        joblib.dump(self.feature_names, output_dir / "feature_names.pkl")
         logger.info(f"Model saved to {path}")
     
     def load(self, path: str):
         """Load model from disk."""
-        self.model = joblib.load(f"{path}/model.pkl")
-        self.scaler = joblib.load(f"{path}/scaler.pkl")
+        model_dir = Path(path)
+        self.model = joblib.load(model_dir / "model.pkl")
+        self.scaler = joblib.load(model_dir / "scaler.pkl")
+        feature_names_path = model_dir / "feature_names.pkl"
+        self.feature_names = (
+            joblib.load(feature_names_path) if feature_names_path.exists() else None
+        )
         logger.info(f"Model loaded from {path}")
