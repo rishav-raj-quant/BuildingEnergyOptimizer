@@ -43,7 +43,7 @@ class EnergyDataPreprocessor:
         """Handle missing values in time series data."""
         df = df.copy()
         if method == 'forward_fill':
-            df = df.fillna(method='ffill').fillna(method='bfill')
+            df = df.ffill().bfill()
         elif method == 'interpolate':
             df = df.interpolate(method='linear')
         return df
